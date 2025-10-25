@@ -1,7 +1,12 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kDebugMode, ByteData;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_noaa_text/flutter_noaa_text.dart';
+import 'package:gal/gal.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 void main() {
   runApp(const MyApp());
@@ -36,6 +41,11 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
   bool isItalic = false;
 
   final TextEditingController _textController = TextEditingController(text: "你好世界");
+  
+  // GlobalKeys for screenshot
+  final GlobalKey _flutterTextKey = GlobalKey();
+  final GlobalKey _noaaTextKey = GlobalKey();
+  final GlobalKey _noaaTextWrapKey = GlobalKey();
 
   @override
   void initState() {
@@ -63,6 +73,74 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
       setState(() {
         isLoading = false;
       });
+    }
+  }
+
+  /// 请求存储权限
+  Future<bool> _requestPermission() async {
+    if (Theme.of(context).platform == TargetPlatform.android) {
+      final status = await Permission.photos.request();
+      if (status.isDenied || status.isPermanentlyDenied) {
+        return false;
+      }
+    } else if (Theme.of(context).platform == TargetPlatform.iOS) {
+      final status = await Permission.photos.request();
+      if (status.isDenied || status.isPermanentlyDenied) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// 截图并保存到相册
+  Future<void> _captureAndSave(GlobalKey key, String name) async {
+    try {
+      // 检查权限
+      final hasPermission = await _requestPermission();
+      if (!hasPermission) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('需要存储权限才能保存图片')),
+          );
+        }
+        return;
+      }
+
+      // 显示加载提示
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('正在生成图片...')),
+        );
+      }
+
+      // 获取 RenderRepaintBoundary
+      RenderRepaintBoundary boundary =
+          key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+
+      // 转换为图片
+      ui.Image image = await boundary.toImage(pixelRatio: 1.0);
+      ByteData? byteData =
+          await image.toByteData(format: ui.ImageByteFormat.png);
+      Uint8List pngBytes = byteData!.buffer.asUint8List();
+
+      // 保存到相册
+      final tempPath = '${DateTime.now().millisecondsSinceEpoch}_$name.png';
+      await Gal.putImageBytes(pngBytes, name: tempPath);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('图片已保存到相册: $name')),
+        );
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('保存图片失败: $e');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('保存失败: $e')),
+        );
+      }
     }
   }
 
@@ -172,6 +250,8 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
                     _buildComparisonSection(
                       title: "1️⃣ Flutter 原生 Text",
                       color: Colors.green.shade50,
+                      globalKey: _flutterTextKey,
+                      onExport: () => _captureAndSave(_flutterTextKey, 'flutter_text'),
                       child: Container(
                         padding: const EdgeInsets.all(20),
                         alignment: Alignment.centerLeft,
@@ -199,6 +279,8 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
                     _buildComparisonSection(
                       title: "2️⃣ NoaaText - 路径绘制（无抗锯齿）",
                       color: Colors.blue.shade50,
+                      globalKey: _noaaTextKey,
+                      onExport: () => _captureAndSave(_noaaTextKey, 'noaa_text'),
                       child: Container(
                         padding: const EdgeInsets.all(20),
                         alignment: Alignment.centerLeft,
@@ -226,6 +308,8 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
                     _buildComparisonSection(
                       title: "3️⃣ NoaaText - 自动换行（固定宽度容器）",
                       color: Colors.orange.shade50,
+                      globalKey: _noaaTextWrapKey,
+                      onExport: () => _captureAndSave(_noaaTextWrapKey, 'noaa_text_wrap'),
                       child: Container(
                         padding: const EdgeInsets.all(20),
                         width: 300, // 固定宽度，触发自动换行
@@ -254,19 +338,47 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
     );
   }
 
-  Widget _buildComparisonSection({required String title, required Color color, required Widget child}) {
+  Widget _buildComparisonSection({
+    required String title,
+    required Color color,
+    required Widget child,
+    GlobalKey? globalKey,
+    VoidCallback? onExport,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ),
+            if (onExport != null)
+              ElevatedButton.icon(
+                onPressed: onExport,
+                icon: const Icon(Icons.download, size: 18),
+                label: const Text('导出'),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+              ),
+          ],
+        ),
         const SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey.shade300, width: 2),
-            borderRadius: BorderRadius.circular(8),
-            color: color,
+        RepaintBoundary(
+          key: globalKey,
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey.shade300, width: 2),
+              borderRadius: BorderRadius.circular(8),
+              color: color,
+            ),
+            child: child,
           ),
-          child: child,
         ),
       ],
     );
