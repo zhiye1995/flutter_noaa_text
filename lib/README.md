@@ -32,8 +32,8 @@ import 'package:flutter_noaa_text/flutter_noaa_text.dart';
 
 // 加载字体
 final data = await rootBundle.load('assets/微软雅黑.ttf');
-final reader = PMFontReader();
-final font = reader.parseTTFAsset(data);
+final parser = TtfParser();
+final font = parser.parse(data.buffer.asUint8List());
 ```
 
 ### 3. 使用 NoaaText
@@ -80,7 +80,7 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  PMFont? font;
+  TtfFont? font;
 
   @override
   void initState() {
@@ -90,9 +90,9 @@ class _MyAppState extends State<MyApp> {
 
   Future<void> _loadFont() async {
     final data = await rootBundle.load('assets/微软雅黑.ttf');
-    final reader = PMFontReader();
+    final parser = TtfParser();
     setState(() {
-      font = reader.parseTTFAsset(data);
+      font = parser.parse(data.buffer.asUint8List());
     });
   }
 

@@ -55,7 +55,41 @@ flutter:
   assets:
     - assets/
     - assets/fzwb.ttf
+    - assets/fonts/
   fonts:
     - family: fzwb
       fonts:
         - asset: assets/fzwb.ttf
+    - family: source_han_sans.ttf
+      fonts:
+        - asset: assets/fonts/source_han_sans.ttf
+    - family: microsoft_yahei.ttf
+      fonts:
+        - asset: assets/fonts/microsoft_yahei.ttf
+    - family: song_ti.ttf
+      fonts:
+        - asset: assets/fonts/song_ti.ttf
+    - family: kai_ti.ttf
+      fonts:
+        - asset: assets/fonts/kai_ti.ttf
+    - family: hei_ti.ttf
+      fonts:
+        - asset: assets/fonts/hei_ti.ttf
+    - family: fang_song.ttf
+      fonts:
+        - asset: assets/fonts/fang_song.ttf
+    - family: fangzheng_weibei.ttf
+      fonts:
+        - asset: assets/fonts/fangzheng_weibei.ttf
+    - family: cu_song_jian.ttf
+      fonts:
+        - asset: assets/fonts/cu_song_jian.ttf
+    - family: xiao_biao_song.ttf
+      fonts:
+        - asset: assets/fonts/xiao_biao_song.ttf
+    - family: da_biao_song.ttf
+      fonts:
+        - asset: assets/fonts/da_biao_song.ttf
+    - family: times_new_roman.ttf
+      fonts:
+        - asset: assets/fonts/times_new_roman.ttf

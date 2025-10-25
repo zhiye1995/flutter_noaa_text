@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'noaa_text_style.dart';
 import 'noaa_text_painter.dart';
 import 'noaa_text_utils.dart';
-import 'pm/pm_font.dart';
+import 'ttf_parser/ttf_parser.dart';
 
 /// NoaaText - 基于路径绘制的无抗锯齿文本 Widget
 /// 
@@ -10,8 +10,8 @@ import 'pm/pm_font.dart';
 /// ```dart
 /// // 1. 加载字体
 /// final data = await rootBundle.load('assets/font.ttf');
-/// final reader = PMFontReader();
-/// final font = reader.parseTTFAsset(data);
+/// final parser = TtfParser();
+/// final font = parser.parse(data.buffer.asUint8List());
 /// 
 /// // 2. 使用 NoaaText
 /// NoaaText(
@@ -30,7 +30,7 @@ class NoaaText extends StatelessWidget {
   final String text;
 
   /// TTF 字体对象（必需）
-  final PMFont font;
+  final TtfFont font;
 
   /// 文本样式
   final NoaaTextStyle? style;
@@ -74,7 +74,7 @@ class NoaaText extends StatelessWidget {
     // 如果不需要自动换行，使用固定宽度
     if (!effectiveSoftWrap) {
       final estimatedWidth = NoaaTextUtils.calculateTextWidth(text, font, fontSize, letterSpacing);
-      final height = fontSize * effectiveStyle.effectiveHeight * 2;
+      final height = lineHeight; // 单行高度就是行高
 
       return SizedBox(
         width: estimatedWidth,
@@ -108,8 +108,8 @@ class NoaaText extends StatelessWidget {
           maxLines: maxLines,
         );
 
-        // 计算实际高度
-        final actualHeight = (lines.length * lineHeight) + (fontSize * 1.5);
+        // 计算实际高度：行数 × 行高
+        final actualHeight = lines.length * lineHeight;
 
         // 计算实际宽度（取所有行中最长的）
         double actualWidth = 0.0;

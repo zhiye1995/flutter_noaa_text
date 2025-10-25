@@ -1,8 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/widgets.dart' show Matrix4;
 import 'noaa_text_style.dart';
-import 'pm/pm_font.dart';
-import 'pm/pm_transform.dart';
+import 'ttf_parser/ttf_parser.dart';
 
 /// NoaaText 工具类，提供路径生成和变换功能
 class NoaaTextUtils {
@@ -31,9 +30,15 @@ class NoaaTextUtils {
   /// [font] TTF 字体对象
   /// [fontSize] 字体大小
   /// [letterSpacing] 字符间距（每字符附加的像素）
-  static double calculateTextWidth(String text, PMFont font, double fontSize, double letterSpacing) {
+  static double calculateTextWidth(String text, TtfFont font, double fontSize, double letterSpacing) {
     double totalWidth = 0.0;
-    final unitsPerEm = font.tables['head'].data['unitsPerEm'] as int;
+    
+    // 获取字体的 unitsPerEm 值
+      final unitsPerEm = font.unitsPerEm;
+    if (unitsPerEm == 0) {
+      throw Exception('字体数据无效：无法获取 unitsPerEm');
+    }
+    
     final scale = fontSize / unitsPerEm;
 
     for (int i = 0; i < text.length; i++) {
@@ -71,14 +76,20 @@ class NoaaTextUtils {
   /// 返回分割后的行列表
   static List<String> wrapText(
     String text,
-    PMFont font,
+    TtfFont font,
     double maxWidth,
     double fontSize,
     double letterSpacing, {
     int? maxLines,
   }) {
     if (text.isEmpty) return [];
-    final unitsPerEm = font.tables['head'].data['unitsPerEm'] as int;
+    
+    // 获取字体的 unitsPerEm 值
+    final unitsPerEm = font.unitsPerEm;
+    if (unitsPerEm == 0) {
+      throw Exception('字体数据无效：无法获取 unitsPerEm');
+    }
+    
     final scale = fontSize / unitsPerEm;
 
     List<String> lines = [];
@@ -143,12 +154,15 @@ class NoaaTextUtils {
   /// [style] 文本样式
   ///
   /// 返回组合后的文本路径
-  static Path generatePathForText(String text, PMFont font, NoaaTextStyle style) {
+  static Path generatePathForText(String text, TtfFont font, NoaaTextStyle style) {
     Path combinedPath = Path();
     double currentX = 0.0;
 
     // 获取字体的 unitsPerEm 值
-    final unitsPerEm = font.tables['head'].data['unitsPerEm'] as int;
+    final unitsPerEm = font.unitsPerEm;
+    if (unitsPerEm == 0) {
+      throw Exception('字体数据无效：无法获取 unitsPerEm');
+    }
 
     // 使用 unitsPerEm 计算缩放比例
     // fontSize 是目标像素大小，unitsPerEm 是字体设计单位
@@ -165,7 +179,7 @@ class NoaaTextUtils {
       Path charPath = font.generatePathForCharacter(charCode);
 
       // 移动和缩放字符路径
-      Path transformedPath = PMTransform.moveAndScale(charPath, currentX, 0.0, scale, scale);
+      Path transformedPath = TtfTransform.moveAndScale(charPath, currentX, 0.0, scale, scale);
 
       // 添加到组合路径
       combinedPath.addPath(transformedPath, Offset.zero);

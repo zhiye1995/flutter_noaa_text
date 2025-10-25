@@ -1,15 +1,22 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show kDebugMode, ByteData;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_noaa_text/flutter_noaa_text.dart';
 import 'package:gal/gal.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'font_config.dart';
 
 void main() {
   runApp(const MyApp());
+}
+
+extension FixAutoLines on String
+{
+  String fixAutoLines() {
+    return Characters(this).join('\u{200B}');
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -33,15 +40,19 @@ class NoaaTextDemo extends StatefulWidget {
 }
 
 class _NoaaTextDemoState extends State<NoaaTextDemo> {
-  PMFont? myFont;
+  TtfFont? myFont;
   bool isLoading = true;
   String inputText = "你好世界";
   double fontSize = 48.0;
   bool isBold = false;
   bool isItalic = false;
 
+  // 字体选择
+  String selectedFontName = '思源黑体';
+  String? currentFontFamily;
+
   final TextEditingController _textController = TextEditingController(text: "你好世界");
-  
+
   // GlobalKeys for screenshot
   final GlobalKey _flutterTextKey = GlobalKey();
   final GlobalKey _noaaTextKey = GlobalKey();
@@ -54,25 +65,65 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
   }
 
   /// 加载字体
-  Future<void> _loadFont() async {
+  Future<void> _loadFont([String? fontName]) async {
+    setState(() {
+      isLoading = true;
+    });
+
     try {
-      // 加载字体文件
-      ByteData data = await rootBundle.load('assets/fzwb.ttf');
-      print('字体文件大小: ${data.lengthInBytes} 字节');
-      final reader = PMFontReader();
-      final font = reader.parseTTFAsset(data);
+      // 获取字体文件名
+      final chineseName = fontName ?? selectedFontName;
+      final fontFamily = FontConfig.getFontFamily(chineseName);
+
+      if (fontFamily == null) {
+        throw Exception('未找到字体: $chineseName');
+      }
+
+      // 使用字体管理器加载字体（自动缓存）
+      final assetPath = 'assets/fonts/$fontFamily';
+      final fontManager = NoaaFontManager();
+      final isCached = fontManager.isCached(assetPath);
+      final font = await fontManager.loadFont(assetPath);
+
+      if (kDebugMode) {
+        print('字体: $fontFamily ${isCached ? "[缓存]" : "[新加载]"}, 总缓存: ${fontManager.cacheSize}');
+      }
 
       setState(() {
         myFont = font;
+        currentFontFamily = fontFamily;
+        selectedFontName = chineseName;
         isLoading = false;
       });
     } catch (e) {
       if (kDebugMode) {
         print('加载字体失败: $e');
       }
+      
+      // 加载失败时，不更新 myFont，保持之前的字体或 null
       setState(() {
         isLoading = false;
+        // 如果加载失败且之前没有字体，保持选择为上一个可用的字体
+        if (myFont == null) {
+          selectedFontName = fontName ?? selectedFontName;
+        }
       });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('加载字体失败: $e\n请尝试其他字体'),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
+  /// 切换字体
+  void _changeFont(String fontName) {
+    if (fontName != selectedFontName) {
+      _loadFont(fontName);
     }
   }
 
@@ -99,28 +150,22 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
       final hasPermission = await _requestPermission();
       if (!hasPermission) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('需要存储权限才能保存图片')),
-          );
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('需要存储权限才能保存图片')));
         }
         return;
       }
 
       // 显示加载提示
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('正在生成图片...')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('正在生成图片...')));
       }
 
       // 获取 RenderRepaintBoundary
-      RenderRepaintBoundary boundary =
-          key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      RenderRepaintBoundary boundary = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
 
       // 转换为图片
       ui.Image image = await boundary.toImage(pixelRatio: 1.0);
-      ByteData? byteData =
-          await image.toByteData(format: ui.ImageByteFormat.png);
+      ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       Uint8List pngBytes = byteData!.buffer.asUint8List();
 
       // 保存到相册
@@ -128,18 +173,14 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
       await Gal.putImageBytes(pngBytes, name: tempPath);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('图片已保存到相册: $name')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('图片已保存到相册: $name')));
       }
     } catch (e) {
       if (kDebugMode) {
         print('保存图片失败: $e');
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存失败: $e')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('保存失败: $e')));
       }
     }
   }
@@ -163,6 +204,43 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // 字体选择
+                    Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade300),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.font_download, color: Colors.blue),
+                          const SizedBox(width: 16),
+                          const Text('选择字体:', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: DropdownButton<String>(
+                              value: selectedFontName,
+                              isExpanded: true,
+                              underline: Container(),
+                              items: FontConfig.chineseNames.map((String fontName) {
+                                final description = FontConfig.getDescription(fontName);
+                                return DropdownMenuItem<String>(
+                                  value: fontName,
+                                  child: Text('$fontName - $description', style: const TextStyle(fontSize: 14)),
+                                );
+                              }).toList(),
+                              onChanged: (String? newValue) {
+                                if (newValue != null) {
+                                  _changeFont(newValue);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+
                     // 输入框
                     TextField(
                       controller: _textController,
@@ -260,9 +338,10 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
                           children: [
                             Text(
                               inputText,
+                              softWrap: false,
                               style: TextStyle(
                                 fontSize: fontSize,
-                                fontFamily: 'fzwb',
+                                fontFamily: currentFontFamily ?? 'fzwb',
                                 color: Colors.black,
                                 height: 1.0,
                                 fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
@@ -352,19 +431,14 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
+              child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             ),
             if (onExport != null)
               ElevatedButton.icon(
                 onPressed: onExport,
                 icon: const Icon(Icons.download, size: 18),
                 label: const Text('导出'),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                ),
+                style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
               ),
           ],
         ),
@@ -433,7 +507,7 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
             _buildInfoRow(
               icon: Icons.star_outline,
               title: "使用方式",
-              description: "只需传入预加载的 PMFont 对象和样式，无需额外的 Bold/Italic 字体文件",
+              description: "只需传入预加载的 TtfFont 对象和样式，无需额外的 Bold/Italic 字体文件",
               color: Colors.purple,
             ),
           ],

@@ -3,7 +3,6 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-  flutter_noaa_text
   gal
   permission_handler_windows
 )
