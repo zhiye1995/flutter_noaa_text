@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, ByteData;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_noaa_text/flutter_noaa_text.dart';
@@ -47,7 +47,8 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
   Future<void> _loadFont() async {
     try {
       // 加载字体文件
-      final data = await rootBundle.load('assets/fzwb.ttf');
+      ByteData data = await rootBundle.load('assets/fzwb.ttf');
+      print('字体文件大小: ${data.lengthInBytes} 字节');
       final reader = PMFontReader();
       final font = reader.parseTTFAsset(data);
 

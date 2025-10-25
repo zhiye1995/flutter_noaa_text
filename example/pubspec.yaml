@@ -50,6 +50,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+    - assets/fzwb.ttf
   fonts:
     - family: fzwb
       fonts:
