@@ -1,7 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'noaa_text_style.dart';
 import 'noaa_text_utils.dart';
-import 'ttf_parser/ttf_parser.dart';
+import 'package:flutter_ttf_parser/flutter_ttf_parser.dart';
 
 /// NoaaTextPainter - 自定义文本绘制器
 /// 

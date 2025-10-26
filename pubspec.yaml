@@ -2,6 +2,7 @@ name: flutter_noaa_text
 description: "没有抗锯齿的字体"
 version: 0.0.1
 homepage:
+ publish_to: none # 不发布到 pub.dev，因为使用了 git 依赖
 
 environment:
   sdk: ^3.9.2
@@ -10,6 +11,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_ttf_parser:
+    git:
+      url: https://gitea.cquni.com/yangjie/flutter_ttf_parser.git
 
 dev_dependencies:
   flutter_test:

@@ -12,7 +12,7 @@ export 'noaa_text.dart';
 export 'noaa_text_style.dart';
 export 'noaa_text_painter.dart';
 export 'noaa_text_utils.dart';
-export 'ttf_parser/ttf_parser.dart' show TtfFont, TtfParser, TtfTransform;
+export 'package:flutter_ttf_parser/flutter_ttf_parser.dart' show TtfFont, TtfParser, TtfTransform;
 export 'font_manager.dart' show NoaaFontManager;
 
 

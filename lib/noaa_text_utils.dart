@@ -1,7 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/widgets.dart' show Matrix4;
 import 'noaa_text_style.dart';
-import 'ttf_parser/ttf_parser.dart';
+import 'package:flutter_ttf_parser/flutter_ttf_parser.dart';
 
 /// NoaaText 工具类，提供路径生成和变换功能
 class NoaaTextUtils {

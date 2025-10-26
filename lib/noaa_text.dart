@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'noaa_text_style.dart';
 import 'noaa_text_painter.dart';
 import 'noaa_text_utils.dart';
-import 'ttf_parser/ttf_parser.dart';
+import 'package:flutter_ttf_parser/flutter_ttf_parser.dart';
 
 /// NoaaText - 基于路径绘制的无抗锯齿文本 Widget
 /// 

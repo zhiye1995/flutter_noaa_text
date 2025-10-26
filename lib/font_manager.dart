@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart' show ByteData, rootBundle;
-import 'ttf_parser/ttf_parser.dart';
+import 'package:flutter_ttf_parser/flutter_ttf_parser.dart';
 
 /// NoaaFontManager - 字体缓存管理器
 ///

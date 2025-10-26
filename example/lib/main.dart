@@ -12,12 +12,6 @@ void main() {
   runApp(const MyApp());
 }
 
-extension FixAutoLines on String
-{
-  String fixAutoLines() {
-    return Characters(this).join('\u{200B}');
-  }
-}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -26,6 +20,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'NoaaText 示例',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(primarySwatch: Colors.blue, useMaterial3: true),
       home: const NoaaTextDemo(),
     );
@@ -42,7 +37,8 @@ class NoaaTextDemo extends StatefulWidget {
 class _NoaaTextDemoState extends State<NoaaTextDemo> {
   TtfFont? myFont;
   bool isLoading = true;
-  String inputText = "你好世界";
+  String inputText = "你好世界发uuuYUUAGFASGSDFASFASFASFASFSAFASFASFASGDSHGFJYHGKUYK";
+
   double fontSize = 48.0;
   bool isBold = false;
   bool isItalic = false;
@@ -51,7 +47,7 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
   String selectedFontName = '思源黑体';
   String? currentFontFamily;
 
-  final TextEditingController _textController = TextEditingController(text: "你好世界");
+  late final TextEditingController _textController = TextEditingController(text: inputText);
 
   // GlobalKeys for screenshot
   final GlobalKey _flutterTextKey = GlobalKey();
@@ -188,7 +184,33 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("NoaaText 演示"), backgroundColor: Theme.of(context).colorScheme.inversePrimary),
+      appBar: AppBar(
+        title: const Text("NoaaText 演示"), 
+        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.info),
+            tooltip: '查看字体详细信息',
+            onPressed: () {
+              if (myFont != null) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => FontDetailPage(
+                      font: myFont!,
+                      fontName: selectedFontName,
+                    ),
+                  ),
+                );
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('请先加载字体')),
+                );
+              }
+            },
+          ),
+        ],
+      ),
       body: isLoading
           ? const Center(
               child: Column(
@@ -338,7 +360,7 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
                           children: [
                             Text(
                               inputText,
-                              softWrap: false,
+                              softWrap: true,
                               style: TextStyle(
                                 fontSize: fontSize,
                                 fontFamily: currentFontFamily ?? 'fzwb',
@@ -543,5 +565,254 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
   void dispose() {
     _textController.dispose();
     super.dispose();
+  }
+}
+
+/// 字体详细信息页面
+class FontDetailPage extends StatelessWidget {
+  final TtfFont font;
+  final String fontName;
+
+  const FontDetailPage({
+    super.key,
+    required this.font,
+    required this.fontName,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('字体详情 - $fontName'),
+        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _buildSection(
+            context,
+            '基本信息',
+            Icons.info_outline,
+            [
+              _buildInfoRow('字体名称', font.name.fontName ?? '未知'),
+              _buildInfoRow('字体家族', font.name.fontFamily ?? '未知'),
+              _buildInfoRow('子家族', font.name.subFamily ?? '未知'),
+              _buildInfoRow('子家族 ID', font.name.subFamilyID ?? '未知'),
+              _buildInfoRow('PostScript 名称', font.name.fontNamePostScript ?? '未知'),
+              _buildInfoRow('版本', font.name.nameTableVersion ?? '未知'),
+              _buildInfoRow('版权信息', font.name.copyright ?? '未知'),
+              _buildInfoRow('商标声明', font.name.trademarkNotice ?? '未知'),
+              _buildInfoRow('制造商', font.name.manufacturer ?? '未知'),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildSection(
+            context,
+            '技术参数',
+            Icons.settings,
+            [
+              _buildInfoRow('字形数量', '${font.numGlyphs}'),
+              _buildInfoRow('EM 单位', '${font.unitsPerEm}'),
+              _buildInfoRow('上升高度 (ascent)', '${font.hhea.ascent}'),
+              _buildInfoRow('下降高度 (descent)', '${font.hhea.descent}'),
+              _buildInfoRow('行间距 (lineGap)', '${font.hhea.lineGap}'),
+              _buildInfoRow('最大前进宽度', '${font.hhea.advanceWidthMax}'),
+              _buildInfoRow('字形版本', font.head.version.toStringAsFixed(2)),
+              _buildInfoRow('字体修订版', font.head.fontRevision.toStringAsFixed(2)),
+              _buildInfoRow('最小可读像素大小', '${font.head.lowestRecPPEM}'),
+              _buildInfoRow('索引到位置格式', '${font.head.indexToLocFormat}'),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildSection(
+            context,
+            '字形边界',
+            Icons.crop_free,
+            [
+              _buildInfoRow('X 最小值', '${font.head.xMin}'),
+              _buildInfoRow('Y 最小值', '${font.head.yMin}'),
+              _buildInfoRow('X 最大值', '${font.head.xMax}'),
+              _buildInfoRow('Y 最大值', '${font.head.yMax}'),
+              _buildInfoRow('宽度', '${font.head.xMax - font.head.xMin}'),
+              _buildInfoRow('高度', '${font.head.yMax - font.head.yMin}'),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildSection(
+            context,
+            '字符映射 (CMAP)',
+            Icons.text_fields,
+            [
+              _buildInfoRow('映射字符数', '${font.cmap.charToGlyphIndexMap.length}'),
+              _buildInfoRow('语言 ID', font.cmap.languageID?.toString() ?? '未设置'),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildCharacterSamples(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSection(
+    BuildContext context,
+    String title,
+    IconData icon,
+    List<Widget> children,
+  ) {
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: Theme.of(context).primaryColor),
+                const SizedBox(width: 8),
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+              ],
+            ),
+            const Divider(height: 24),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 160,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontWeight: FontWeight.w500,
+                color: Colors.black87,
+              ),
+            ),
+          ),
+          Expanded(
+            child: SelectableText(
+              value,
+              style: const TextStyle(color: Colors.black54),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCharacterSamples(BuildContext context) {
+    // 获取一些示例字符的信息
+    final sampleChars = [
+      'A', 'B', 'C', 'a', 'b', 'c',
+      '中', '文', '字', '体', '你', '好',
+      '0', '1', '2', '!', '?', '.',
+    ];
+    final samples = <Map<String, dynamic>>[];
+
+    for (final char in sampleChars) {
+      try {
+        final glyphInfo = font.getGlyphInfo(char);
+        if (glyphInfo != null) {
+          samples.add({
+            'char': char,
+            'unicode': char.codeUnitAt(0),
+            'glyphIndex': glyphInfo.index,
+            'contours': glyphInfo.numberOfContours,
+            'xMin': glyphInfo.xMin,
+            'yMin': glyphInfo.yMin,
+            'xMax': glyphInfo.xMax,
+            'yMax': glyphInfo.yMax,
+          });
+        }
+      } catch (e) {
+        // 忽略无法获取的字符
+        if (kDebugMode) {
+          print('无法获取字符 "$char" 的信息: $e');
+        }
+      }
+    }
+
+    if (samples.isEmpty) {
+      return Card(
+        elevation: 2,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Icon(Icons.warning, color: Colors.orange[700]),
+              const SizedBox(width: 8),
+              const Text('无可用的字形示例'),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Card(
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.font_download, color: Theme.of(context).primaryColor),
+                const SizedBox(width: 8),
+                Text(
+                  '字形示例 (${samples.length} 个)',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+              ],
+            ),
+            const Divider(height: 24),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                columnSpacing: 20,
+                headingRowColor: WidgetStateProperty.all(Colors.grey[100]),
+                columns: const [
+                  DataColumn(label: Text('字符', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('Unicode', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('索引', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('轮廓数', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('X 范围', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(label: Text('Y 范围', style: TextStyle(fontWeight: FontWeight.bold))),
+                ],
+                rows: samples.map((sample) {
+                  return DataRow(cells: [
+                    DataCell(Text(
+                      sample['char'],
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    )),
+                    DataCell(Text('U+${sample['unicode'].toRadixString(16).toUpperCase().padLeft(4, '0')}')),
+                    DataCell(Text('${sample['glyphIndex']}')),
+                    DataCell(Text('${sample['contours']}')),
+                    DataCell(Text('${sample['xMin']} ~ ${sample['xMax']}')),
+                    DataCell(Text('${sample['yMin']} ~ ${sample['yMax']}')),
+                  ]);
+                }).toList(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
