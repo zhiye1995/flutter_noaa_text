@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -6,9 +7,41 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_noaa_text/flutter_noaa_text.dart';
 import 'package:gal/gal.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:window_manager/window_manager.dart';
 import 'font_config.dart';
+import 'font_comparison_page.dart';
 
-void main() {
+void main() async {
+  // 确保 Flutter 绑定初始化
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Windows 平台窗口配置
+  if (Platform.isWindows) {
+    await windowManager.ensureInitialized();
+
+    // 窗口选项配置
+    const WindowOptions windowOptions = WindowOptions(
+      size: Size(1200, 900),           // 窗口大小
+      center: true,                     // 居中显示
+      backgroundColor: Colors.transparent,
+      skipTaskbar: false,               // 显示在任务栏
+      titleBarStyle: TitleBarStyle.normal, // 标准标题栏
+      title: 'NoaaText 演示 - 字体渲染示例',  // 窗口标题
+    );
+
+    // 等待窗口准备就绪
+    windowManager.waitUntilReadyToShow(windowOptions, () async {
+      await windowManager.show();       // 显示窗口
+      await windowManager.focus();      // 获取焦点
+      await windowManager.setMinimumSize(const Size(800, 600)); // 最小尺寸
+      await windowManager.setMaximumSize(const Size(1920, 1080)); // 最大尺寸
+      
+      if (kDebugMode) {
+        print('[WindowManager] Windows 窗口配置完成');
+      }
+    });
+  }
+
   runApp(const MyApp());
 }
 
@@ -37,7 +70,7 @@ class NoaaTextDemo extends StatefulWidget {
 class _NoaaTextDemoState extends State<NoaaTextDemo> {
   TtfFont? myFont;
   bool isLoading = true;
-  String inputText = "你好世界发uuuYUUAGFASGSDFASFASFASFASFSAFASFASFASGDSHGFJYHGKUYK";
+  String inputText = "你好世界发火昆焜怎么读uuuYUUAGFASGSDFASFASFASFASFSAFASFASFASGDSHGFJYHGKUYK";
 
   double fontSize = 48.0;
   bool isBold = false;
@@ -48,6 +81,16 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
   String? currentFontFamily;
 
   late final TextEditingController _textController = TextEditingController(text: inputText);
+
+  /// 检查字体是否已缓存
+  bool _isFontCached(String fontName) {
+    final fontFamily = FontConfig.getFontFamily(fontName);
+    if (fontFamily == null) return false;
+    
+    final assetPath = 'assets/fonts/$fontFamily';
+    final fontManager = NoaaFontManager();
+    return fontManager.isCached(assetPath);
+  }
 
   // GlobalKeys for screenshot
   final GlobalKey _flutterTextKey = GlobalKey();
@@ -123,6 +166,44 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
     }
   }
 
+  /// 构建缓存统计信息小部件
+  Widget _buildCacheStats() {
+    final fontManager = NoaaFontManager();
+    final stats = fontManager.getCacheStats();
+    final cacheSize = stats['cacheSize'] as int;
+    final maxCacheSize = stats['maxCacheSize'] as int;
+    
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: cacheSize > 0 ? Colors.blue.shade50 : Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: cacheSize > 0 ? Colors.blue.shade200 : Colors.grey.shade300,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.memory,
+            size: 14,
+            color: cacheSize > 0 ? Colors.blue.shade700 : Colors.grey.shade600,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            '缓存: $cacheSize/$maxCacheSize',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: cacheSize > 0 ? Colors.blue.shade700 : Colors.grey.shade600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// 请求存储权限
   Future<bool> _requestPermission() async {
     if (Theme.of(context).platform == TargetPlatform.android) {
@@ -189,6 +270,18 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
           IconButton(
+            icon: const Icon(Icons.compare),
+            tooltip: '字体字符支持度比对',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const FontComparisonPage(),
+                ),
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.info),
             tooltip: '查看字体详细信息',
             onPressed: () {
@@ -233,22 +326,89 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.font_download, color: Colors.blue),
-                          const SizedBox(width: 16),
-                          const Text('选择字体:', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: DropdownButton<String>(
+                          Row(
+                            children: [
+                              const Icon(Icons.font_download, color: Colors.blue),
+                              const SizedBox(width: 16),
+                              const Text('选择字体:', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                              const Spacer(),
+                              // 缓存统计信息
+                              _buildCacheStats(),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              const SizedBox(width: 40),
+                              Expanded(
+                                child: DropdownButton<String>(
                               value: selectedFontName,
                               isExpanded: true,
                               underline: Container(),
                               items: FontConfig.chineseNames.map((String fontName) {
                                 final description = FontConfig.getDescription(fontName);
+                                final isCached = _isFontCached(fontName);
                                 return DropdownMenuItem<String>(
                                   value: fontName,
-                                  child: Text('$fontName - $description', style: const TextStyle(fontSize: 14)),
+                                  child: Row(
+                                    children: [
+                                      // 加载状态指示器
+                                      Icon(
+                                        isCached ? Icons.check_circle : Icons.circle_outlined,
+                                        size: 16,
+                                        color: isCached ? Colors.green : Colors.grey.shade400,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      // 字体名称和描述
+                                      Expanded(
+                                        child: Text(
+                                          '$fontName - $description',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: isCached ? Colors.black : Colors.grey.shade600,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      // 缓存状态标签
+                                      if (isCached)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: Colors.green.shade50,
+                                            borderRadius: BorderRadius.circular(4),
+                                            border: Border.all(color: Colors.green.shade200),
+                                          ),
+                                          child: Text(
+                                            '已加载',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: Colors.green.shade700,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        )
+                                      else
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: Colors.grey.shade100,
+                                            borderRadius: BorderRadius.circular(4),
+                                            border: Border.all(color: Colors.grey.shade300),
+                                          ),
+                                          child: Text(
+                                            '未加载',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: Colors.grey.shade600,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 );
                               }).toList(),
                               onChanged: (String? newValue) {
@@ -256,7 +416,9 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
                                   _changeFont(newValue);
                                 }
                               },
-                            ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),

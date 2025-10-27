@@ -16,7 +16,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-
+  window_manager: ^0.5.1
   flutter_noaa_text:
     # When depending on this package from a real application you should use:
     #   flutter_noaa_text: ^x.y.z
