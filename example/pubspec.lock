@@ -99,11 +99,11 @@ packages:
     dependency: transitive
     description:
       path: "."
-      ref: HEAD
-      resolved-ref: "127fca8ca7a19d054b7685625fbc6aff9e13386e"
+      ref: master
+      resolved-ref: a07b318e749d1cb278a297484fbc667871bc3f1a
       url: "https://gitea.cquni.com/yangjie/flutter_ttf_parser.git"
     source: git
-    version: "0.0.1"
+    version: "0.0.2"
   flutter_web_plugins:
     dependency: transitive
     description: flutter

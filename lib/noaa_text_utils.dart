@@ -172,27 +172,49 @@ class NoaaTextUtils {
     // 额外字符间距
     final letterSpacing = style.effectiveLetterSpacing;
 
+    // 备用字体列表
+    final fallbackFonts = style.fontFamilyFallback ?? [];
+
     for (int i = 0; i < text.length; i++) {
       int charCode = text.codeUnitAt(i);
 
       // 生成单个字符的路径
       Path charPath = font.generatePathForCharacter(charCode);
+      TtfFont effectiveFont = font;
+      
+      // 检查主字体是否有该字符的有效字形
+      // 如果路径为空或边界为空，尝试使用备用字体
+      if (charPath.getBounds().isEmpty && fallbackFonts.isNotEmpty) {
+        // 遍历备用字体，找到第一个能显示该字符的字体
+        for (final fallbackFont in fallbackFonts) {
+          final fallbackPath = fallbackFont.generatePathForCharacter(charCode);
+          if (!fallbackPath.getBounds().isEmpty) {
+            charPath = fallbackPath;
+            effectiveFont = fallbackFont;
+            break;
+          }
+        }
+      }
+
+      // 根据使用的字体计算缩放比例
+      final effectiveUnitsPerEm = effectiveFont.unitsPerEm;
+      final effectiveScale = effectiveUnitsPerEm > 0 ? fontSize / effectiveUnitsPerEm : scale;
 
       // 移动和缩放字符路径
-      Path transformedPath = TtfTransform.moveAndScale(charPath, currentX, 0.0, scale, scale);
+      Path transformedPath = TtfTransform.moveAndScale(charPath, currentX, 0.0, effectiveScale, effectiveScale);
 
       // 添加到组合路径
       combinedPath.addPath(transformedPath, Offset.zero);
 
       // 使用 hmtx advanceWidth 决定下一个字符位置
-      final glyphId = font.getGlyphIdForCharacter(charCode);
-      final aw = font.getAdvanceWidthForGlyphId(glyphId);
+      final glyphId = effectiveFont.getGlyphIdForCharacter(charCode);
+      final aw = effectiveFont.getAdvanceWidthForGlyphId(glyphId);
       if (aw != null) {
-        currentX += aw * scale + letterSpacing;
+        currentX += aw * effectiveScale + letterSpacing;
       } else {
         // 回退：使用字符边界宽度
         final bounds = charPath.getBounds();
-        final fallback = bounds.width * scale;
+        final fallback = bounds.width * effectiveScale;
         currentX += (fallback == 0 ? fontSize * (isChineseCharacter(charCode) ? 1.0 : 0.6) : fallback) + letterSpacing;
       }
     }

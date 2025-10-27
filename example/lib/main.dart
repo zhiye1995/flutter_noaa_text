@@ -21,21 +21,25 @@ void main() async {
 
     // 窗口选项配置
     const WindowOptions windowOptions = WindowOptions(
-      size: Size(1200, 900),           // 窗口大小
-      center: true,                     // 居中显示
+      size: Size(1200, 900),
+      // 窗口大小
+      center: true,
+      // 居中显示
       backgroundColor: Colors.transparent,
-      skipTaskbar: false,               // 显示在任务栏
-      titleBarStyle: TitleBarStyle.normal, // 标准标题栏
-      title: 'NoaaText 演示 - 字体渲染示例',  // 窗口标题
+      skipTaskbar: false,
+      // 显示在任务栏
+      titleBarStyle: TitleBarStyle.normal,
+      // 标准标题栏
+      title: 'NoaaText 演示 - 字体渲染示例', // 窗口标题
     );
 
     // 等待窗口准备就绪
     windowManager.waitUntilReadyToShow(windowOptions, () async {
-      await windowManager.show();       // 显示窗口
-      await windowManager.focus();      // 获取焦点
+      await windowManager.show(); // 显示窗口
+      await windowManager.focus(); // 获取焦点
       await windowManager.setMinimumSize(const Size(800, 600)); // 最小尺寸
       await windowManager.setMaximumSize(const Size(1920, 1080)); // 最大尺寸
-      
+
       if (kDebugMode) {
         print('[WindowManager] Windows 窗口配置完成');
       }
@@ -44,7 +48,6 @@ void main() async {
 
   runApp(const MyApp());
 }
-
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -69,6 +72,7 @@ class NoaaTextDemo extends StatefulWidget {
 
 class _NoaaTextDemoState extends State<NoaaTextDemo> {
   TtfFont? myFont;
+  TtfFont? fallbackFont; // 备用字体（思源黑体）
   bool isLoading = true;
   String inputText = "你好世界发火昆焜怎么读uuuYUUAGFASGSDFASFASFASFASFSAFASFASFASGDSHGFJYHGKUYK";
 
@@ -86,7 +90,7 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
   bool _isFontCached(String fontName) {
     final fontFamily = FontConfig.getFontFamily(fontName);
     if (fontFamily == null) return false;
-    
+
     final assetPath = 'assets/fonts/$fontFamily';
     final fontManager = NoaaFontManager();
     return fontManager.isCached(assetPath);
@@ -124,12 +128,32 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
       final isCached = fontManager.isCached(assetPath);
       final font = await fontManager.loadFont(assetPath);
 
+      // 加载思源黑体作为备用字体（如果主字体不是思源黑体）
+      TtfFont? backup;
+      if (chineseName != '思源黑体') {
+        final sourceHanFamily = FontConfig.getFontFamily('思源黑体');
+        if (sourceHanFamily != null) {
+          final backupPath = 'assets/fonts/$sourceHanFamily';
+          try {
+            backup = await fontManager.loadFont(backupPath);
+            if (kDebugMode) {
+              print('备用字体: $sourceHanFamily [已加载]');
+            }
+          } catch (e) {
+            if (kDebugMode) {
+              print('加载备用字体失败: $e');
+            }
+          }
+        }
+      }
+
       if (kDebugMode) {
         print('字体: $fontFamily ${isCached ? "[缓存]" : "[新加载]"}, 总缓存: ${fontManager.cacheSize}');
       }
 
       setState(() {
         myFont = font;
+        fallbackFont = backup;
         currentFontFamily = fontFamily;
         selectedFontName = chineseName;
         isLoading = false;
@@ -138,7 +162,7 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
       if (kDebugMode) {
         print('加载字体失败: $e');
       }
-      
+
       // 加载失败时，不更新 myFont，保持之前的字体或 null
       setState(() {
         isLoading = false;
@@ -149,12 +173,9 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('加载字体失败: $e\n请尝试其他字体'),
-            duration: const Duration(seconds: 3),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('加载字体失败: $e\n请尝试其他字体'), duration: const Duration(seconds: 3)));
       }
     }
   }
@@ -166,30 +187,163 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
     }
   }
 
+  /// 检查字符支持情况并生成警告信息
+  /// 返回 Map: 
+  /// - 'mainUnsupported': 主字体不支持的字符列表
+  /// - 'fallbackUnsupported': 备用字体也不支持的字符列表
+  /// - 'mainFontName': 主字体名称
+  Map<String, dynamic> _checkCharacterSupport(String text) {
+    final result = <String, dynamic>{
+      'mainUnsupported': <String>[],
+      'fallbackUnsupported': <String>[],
+      'mainFontName': selectedFontName,
+    };
+
+    if (myFont == null) return result;
+
+    // 检查主字体支持情况
+    final mainUnsupported = <String>[];
+    for (int i = 0; i < text.length; i++) {
+      final char = text[i];
+      if (char == '\n' || char == ' ') continue; // 跳过空白字符
+      
+      if (!myFont!.isCharacterSupported(char)) {
+        if (!mainUnsupported.contains(char)) {
+          mainUnsupported.add(char);
+        }
+      }
+    }
+
+    result['mainUnsupported'] = mainUnsupported;
+
+    // 检查备用字体能否覆盖主字体不支持的字符
+    if (fallbackFont != null && mainUnsupported.isNotEmpty) {
+      final stillUnsupported = <String>[];
+      for (final char in mainUnsupported) {
+        if (!fallbackFont!.isCharacterSupported(char)) {
+          stillUnsupported.add(char);
+        }
+      }
+      result['fallbackUnsupported'] = stillUnsupported;
+    } else {
+      result['fallbackUnsupported'] = mainUnsupported;
+    }
+
+    return result;
+  }
+
+  /// 构建字符支持警告组件
+  Widget _buildCharacterSupportWarning(String text) {
+    final supportInfo = _checkCharacterSupport(text);
+    final mainUnsupported = supportInfo['mainUnsupported'] as List<String>;
+    final fallbackUnsupported = supportInfo['fallbackUnsupported'] as List<String>;
+    final mainFontName = supportInfo['mainFontName'] as String;
+
+    // 如果所有字符都支持，不显示警告
+    if (mainUnsupported.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.red.shade50,
+        border: Border.all(color: Colors.red.shade300, width: 1.5),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: Colors.red.shade700, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                '字符支持警告',
+                style: TextStyle(
+                  color: Colors.red.shade700,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '主字体「$mainFontName」不支持以下字符：${mainUnsupported.join(', ')}',
+            style: TextStyle(
+              color: Colors.red.shade900,
+              fontSize: 12,
+            ),
+          ),
+          if (fallbackFont != null && fallbackUnsupported.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  Icon(Icons.check_circle, color: Colors.green.shade600, size: 16),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      '备用字体「思源黑体」可以显示这些字符 ✓',
+                      style: TextStyle(
+                        color: Colors.green.shade700,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (fallbackUnsupported.isNotEmpty && fallbackFont != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '备用字体「思源黑体」也不支持：${fallbackUnsupported.join(', ')}',
+                style: TextStyle(
+                  color: Colors.orange.shade900,
+                  fontSize: 12,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ),
+          if (fallbackFont == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '未加载备用字体，这些字符将显示为空白',
+                style: TextStyle(
+                  color: Colors.orange.shade900,
+                  fontSize: 12,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   /// 构建缓存统计信息小部件
   Widget _buildCacheStats() {
     final fontManager = NoaaFontManager();
     final stats = fontManager.getCacheStats();
     final cacheSize = stats['cacheSize'] as int;
     final maxCacheSize = stats['maxCacheSize'] as int;
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: cacheSize > 0 ? Colors.blue.shade50 : Colors.grey.shade100,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: cacheSize > 0 ? Colors.blue.shade200 : Colors.grey.shade300,
-        ),
+        border: Border.all(color: cacheSize > 0 ? Colors.blue.shade200 : Colors.grey.shade300),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.memory,
-            size: 14,
-            color: cacheSize > 0 ? Colors.blue.shade700 : Colors.grey.shade600,
-          ),
+          Icon(Icons.memory, size: 14, color: cacheSize > 0 ? Colors.blue.shade700 : Colors.grey.shade600),
           const SizedBox(width: 4),
           Text(
             '缓存: $cacheSize/$maxCacheSize',
@@ -266,19 +420,14 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("NoaaText 演示"), 
+        title: const Text("NoaaText 演示"),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
           IconButton(
             icon: const Icon(Icons.compare),
             tooltip: '字体字符支持度比对',
             onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const FontComparisonPage(),
-                ),
-              );
+              Navigator.push(context, MaterialPageRoute(builder: (context) => const FontComparisonPage()));
             },
           ),
           IconButton(
@@ -289,16 +438,11 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => FontDetailPage(
-                      font: myFont!,
-                      fontName: selectedFontName,
-                    ),
+                    builder: (context) => FontDetailPage(font: myFont!, fontName: selectedFontName),
                   ),
                 );
               } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('请先加载字体')),
-                );
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请先加载字体')));
               }
             },
           ),
@@ -345,77 +489,71 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
                               const SizedBox(width: 40),
                               Expanded(
                                 child: DropdownButton<String>(
-                              value: selectedFontName,
-                              isExpanded: true,
-                              underline: Container(),
-                              items: FontConfig.chineseNames.map((String fontName) {
-                                final description = FontConfig.getDescription(fontName);
-                                final isCached = _isFontCached(fontName);
-                                return DropdownMenuItem<String>(
-                                  value: fontName,
-                                  child: Row(
-                                    children: [
-                                      // 加载状态指示器
-                                      Icon(
-                                        isCached ? Icons.check_circle : Icons.circle_outlined,
-                                        size: 16,
-                                        color: isCached ? Colors.green : Colors.grey.shade400,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      // 字体名称和描述
-                                      Expanded(
-                                        child: Text(
-                                          '$fontName - $description',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: isCached ? Colors.black : Colors.grey.shade600,
+                                  value: selectedFontName,
+                                  isExpanded: true,
+                                  underline: Container(),
+                                  items: FontConfig.chineseNames.map((String fontName) {
+                                    final description = FontConfig.getDescription(fontName);
+                                    final isCached = _isFontCached(fontName);
+                                    return DropdownMenuItem<String>(
+                                      value: fontName,
+                                      child: Row(
+                                        children: [
+                                          // 加载状态指示器
+                                          Icon(
+                                            isCached ? Icons.check_circle : Icons.circle_outlined,
+                                            size: 16,
+                                            color: isCached ? Colors.green : Colors.grey.shade400,
                                           ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      // 缓存状态标签
-                                      if (isCached)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: Colors.green.shade50,
-                                            borderRadius: BorderRadius.circular(4),
-                                            border: Border.all(color: Colors.green.shade200),
-                                          ),
-                                          child: Text(
-                                            '已加载',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              color: Colors.green.shade700,
-                                              fontWeight: FontWeight.bold,
+                                          const SizedBox(width: 8),
+                                          // 字体名称和描述
+                                          Expanded(
+                                            child: Text(
+                                              '$fontName - $description',
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                color: isCached ? Colors.black : Colors.grey.shade600,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
-                                        )
-                                      else
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: Colors.grey.shade100,
-                                            borderRadius: BorderRadius.circular(4),
-                                            border: Border.all(color: Colors.grey.shade300),
-                                          ),
-                                          child: Text(
-                                            '未加载',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              color: Colors.grey.shade600,
+                                          // 缓存状态标签
+                                          if (isCached)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Colors.green.shade50,
+                                                borderRadius: BorderRadius.circular(4),
+                                                border: Border.all(color: Colors.green.shade200),
+                                              ),
+                                              child: Text(
+                                                '已加载',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: Colors.green.shade700,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            )
+                                          else
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Colors.grey.shade100,
+                                                borderRadius: BorderRadius.circular(4),
+                                                border: Border.all(color: Colors.grey.shade300),
+                                              ),
+                                              child: Text('未加载', style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
                                             ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                );
-                              }).toList(),
-                              onChanged: (String? newValue) {
-                                if (newValue != null) {
-                                  _changeFont(newValue);
-                                }
-                              },
+                                        ],
+                                      ),
+                                    );
+                                  }).toList(),
+                                  onChanged: (String? newValue) {
+                                    if (newValue != null) {
+                                      _changeFont(newValue);
+                                    }
+                                  },
                                 ),
                               ),
                             ],
@@ -559,8 +697,10 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
                                 fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
                                 fontStyle: isItalic ? FontStyle.italic : FontStyle.normal,
                                 disableAntiAlias: true,
+                                fontFamilyFallback: fallbackFont != null ? [fallbackFont!] : null,
                               ),
                             ),
+                            _buildCharacterSupportWarning(inputText),
                           ],
                         ),
                       ),
@@ -577,16 +717,23 @@ class _NoaaTextDemoState extends State<NoaaTextDemo> {
                         padding: const EdgeInsets.all(20),
                         width: 300, // 固定宽度，触发自动换行
                         alignment: Alignment.centerLeft,
-                        child: NoaaText(
-                          "这是一段很长的中英文混合文本 This is a long mixed Chinese and English text 用于演示自动换行功能",
-                          font: myFont!,
-                          softWrap: true, // 启用自动换行（默认就是 true）
-                          maxLines: null, // 不限制行数
-                          style: NoaaTextStyle(
-                            fontSize: fontSize * 0.5, // 使用较小字号
-                            color: Colors.black87,
-                            disableAntiAlias: true,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            NoaaText(
+                              "这是一段很长的中英文混合文本 This is a long mixed Chinese and English text 用于演示自动换行功能",
+                              font: myFont!,
+                              softWrap: true, // 启用自动换行（默认就是 true）
+                              maxLines: null, // 不限制行数
+                              style: NoaaTextStyle(
+                                fontSize: fontSize * 0.5, // 使用较小字号
+                                color: Colors.black87,
+                                disableAntiAlias: true,
+                                fontFamilyFallback: fallbackFont != null ? [fallbackFont!] : null,
+                              ),
+                            ),
+                            _buildCharacterSupportWarning("这是一段很长的中英文混合文本 This is a long mixed Chinese and English text 用于演示自动换行功能"),
+                          ],
                         ),
                       ),
                     ),
@@ -735,80 +882,53 @@ class FontDetailPage extends StatelessWidget {
   final TtfFont font;
   final String fontName;
 
-  const FontDetailPage({
-    super.key,
-    required this.font,
-    required this.fontName,
-  });
+  const FontDetailPage({super.key, required this.font, required this.fontName});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('字体详情 - $fontName'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-      ),
+      appBar: AppBar(title: Text('字体详情 - $fontName'), backgroundColor: Theme.of(context).colorScheme.inversePrimary),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _buildSection(
-            context,
-            '基本信息',
-            Icons.info_outline,
-            [
-              _buildInfoRow('字体名称', font.name.fontName ?? '未知'),
-              _buildInfoRow('字体家族', font.name.fontFamily ?? '未知'),
-              _buildInfoRow('子家族', font.name.subFamily ?? '未知'),
-              _buildInfoRow('子家族 ID', font.name.subFamilyID ?? '未知'),
-              _buildInfoRow('PostScript 名称', font.name.fontNamePostScript ?? '未知'),
-              _buildInfoRow('版本', font.name.nameTableVersion ?? '未知'),
-              _buildInfoRow('版权信息', font.name.copyright ?? '未知'),
-              _buildInfoRow('商标声明', font.name.trademarkNotice ?? '未知'),
-              _buildInfoRow('制造商', font.name.manufacturer ?? '未知'),
-            ],
-          ),
+          _buildSection(context, '基本信息', Icons.info_outline, [
+            _buildInfoRow('字体名称', font.name.fontName ?? '未知'),
+            _buildInfoRow('字体家族', font.name.fontFamily ?? '未知'),
+            _buildInfoRow('子家族', font.name.subFamily ?? '未知'),
+            _buildInfoRow('子家族 ID', font.name.subFamilyID ?? '未知'),
+            _buildInfoRow('PostScript 名称', font.name.fontNamePostScript ?? '未知'),
+            _buildInfoRow('版本', font.name.nameTableVersion ?? '未知'),
+            _buildInfoRow('版权信息', font.name.copyright ?? '未知'),
+            _buildInfoRow('商标声明', font.name.trademarkNotice ?? '未知'),
+            _buildInfoRow('制造商', font.name.manufacturer ?? '未知'),
+          ]),
           const SizedBox(height: 16),
-          _buildSection(
-            context,
-            '技术参数',
-            Icons.settings,
-            [
-              _buildInfoRow('字形数量', '${font.numGlyphs}'),
-              _buildInfoRow('EM 单位', '${font.unitsPerEm}'),
-              _buildInfoRow('上升高度 (ascent)', '${font.hhea.ascent}'),
-              _buildInfoRow('下降高度 (descent)', '${font.hhea.descent}'),
-              _buildInfoRow('行间距 (lineGap)', '${font.hhea.lineGap}'),
-              _buildInfoRow('最大前进宽度', '${font.hhea.advanceWidthMax}'),
-              _buildInfoRow('字形版本', font.head.version.toStringAsFixed(2)),
-              _buildInfoRow('字体修订版', font.head.fontRevision.toStringAsFixed(2)),
-              _buildInfoRow('最小可读像素大小', '${font.head.lowestRecPPEM}'),
-              _buildInfoRow('索引到位置格式', '${font.head.indexToLocFormat}'),
-            ],
-          ),
+          _buildSection(context, '技术参数', Icons.settings, [
+            _buildInfoRow('字形数量', '${font.numGlyphs}'),
+            _buildInfoRow('EM 单位', '${font.unitsPerEm}'),
+            _buildInfoRow('上升高度 (ascent)', '${font.hhea.ascent}'),
+            _buildInfoRow('下降高度 (descent)', '${font.hhea.descent}'),
+            _buildInfoRow('行间距 (lineGap)', '${font.hhea.lineGap}'),
+            _buildInfoRow('最大前进宽度', '${font.hhea.advanceWidthMax}'),
+            _buildInfoRow('字形版本', font.head.version.toStringAsFixed(2)),
+            _buildInfoRow('字体修订版', font.head.fontRevision.toStringAsFixed(2)),
+            _buildInfoRow('最小可读像素大小', '${font.head.lowestRecPPEM}'),
+            _buildInfoRow('索引到位置格式', '${font.head.indexToLocFormat}'),
+          ]),
           const SizedBox(height: 16),
-          _buildSection(
-            context,
-            '字形边界',
-            Icons.crop_free,
-            [
-              _buildInfoRow('X 最小值', '${font.head.xMin}'),
-              _buildInfoRow('Y 最小值', '${font.head.yMin}'),
-              _buildInfoRow('X 最大值', '${font.head.xMax}'),
-              _buildInfoRow('Y 最大值', '${font.head.yMax}'),
-              _buildInfoRow('宽度', '${font.head.xMax - font.head.xMin}'),
-              _buildInfoRow('高度', '${font.head.yMax - font.head.yMin}'),
-            ],
-          ),
+          _buildSection(context, '字形边界', Icons.crop_free, [
+            _buildInfoRow('X 最小值', '${font.head.xMin}'),
+            _buildInfoRow('Y 最小值', '${font.head.yMin}'),
+            _buildInfoRow('X 最大值', '${font.head.xMax}'),
+            _buildInfoRow('Y 最大值', '${font.head.yMax}'),
+            _buildInfoRow('宽度', '${font.head.xMax - font.head.xMin}'),
+            _buildInfoRow('高度', '${font.head.yMax - font.head.yMin}'),
+          ]),
           const SizedBox(height: 16),
-          _buildSection(
-            context,
-            '字符映射 (CMAP)',
-            Icons.text_fields,
-            [
-              _buildInfoRow('映射字符数', '${font.cmap.charToGlyphIndexMap.length}'),
-              _buildInfoRow('语言 ID', font.cmap.languageID?.toString() ?? '未设置'),
-            ],
-          ),
+          _buildSection(context, '字符映射 (CMAP)', Icons.text_fields, [
+            _buildInfoRow('映射字符数', '${font.cmap.charToGlyphIndexMap.length}'),
+            _buildInfoRow('语言 ID', font.cmap.languageID?.toString() ?? '未设置'),
+          ]),
           const SizedBox(height: 16),
           _buildCharacterSamples(context),
         ],
@@ -816,12 +936,7 @@ class FontDetailPage extends StatelessWidget {
     );
   }
 
-  Widget _buildSection(
-    BuildContext context,
-    String title,
-    IconData icon,
-    List<Widget> children,
-  ) {
+  Widget _buildSection(BuildContext context, String title, IconData icon, List<Widget> children) {
     return Card(
       elevation: 2,
       child: Padding(
@@ -833,12 +948,7 @@ class FontDetailPage extends StatelessWidget {
               children: [
                 Icon(icon, color: Theme.of(context).primaryColor),
                 const SizedBox(width: 8),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
+                Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
               ],
             ),
             const Divider(height: 24),
@@ -859,17 +969,11 @@ class FontDetailPage extends StatelessWidget {
             width: 160,
             child: Text(
               label,
-              style: const TextStyle(
-                fontWeight: FontWeight.w500,
-                color: Colors.black87,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.w500, color: Colors.black87),
             ),
           ),
           Expanded(
-            child: SelectableText(
-              value,
-              style: const TextStyle(color: Colors.black54),
-            ),
+            child: SelectableText(value, style: const TextStyle(color: Colors.black54)),
           ),
         ],
       ),
@@ -878,11 +982,7 @@ class FontDetailPage extends StatelessWidget {
 
   Widget _buildCharacterSamples(BuildContext context) {
     // 获取一些示例字符的信息
-    final sampleChars = [
-      'A', 'B', 'C', 'a', 'b', 'c',
-      '中', '文', '字', '体', '你', '好',
-      '0', '1', '2', '!', '?', '.',
-    ];
+    final sampleChars = ['A', 'B', 'C', 'a', 'b', 'c', '中', '文', '字', '体', '你', '好', '0', '1', '2', '!', '?', '.'];
     final samples = <Map<String, dynamic>>[];
 
     for (final char in sampleChars) {
@@ -937,9 +1037,7 @@ class FontDetailPage extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   '字形示例 (${samples.length} 个)',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ],
             ),
@@ -950,25 +1048,36 @@ class FontDetailPage extends StatelessWidget {
                 columnSpacing: 20,
                 headingRowColor: WidgetStateProperty.all(Colors.grey[100]),
                 columns: const [
-                  DataColumn(label: Text('字符', style: TextStyle(fontWeight: FontWeight.bold))),
-                  DataColumn(label: Text('Unicode', style: TextStyle(fontWeight: FontWeight.bold))),
-                  DataColumn(label: Text('索引', style: TextStyle(fontWeight: FontWeight.bold))),
-                  DataColumn(label: Text('轮廓数', style: TextStyle(fontWeight: FontWeight.bold))),
-                  DataColumn(label: Text('X 范围', style: TextStyle(fontWeight: FontWeight.bold))),
-                  DataColumn(label: Text('Y 范围', style: TextStyle(fontWeight: FontWeight.bold))),
+                  DataColumn(
+                    label: Text('字符', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                  DataColumn(
+                    label: Text('Unicode', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                  DataColumn(
+                    label: Text('索引', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                  DataColumn(
+                    label: Text('轮廓数', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                  DataColumn(
+                    label: Text('X 范围', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                  DataColumn(
+                    label: Text('Y 范围', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
                 ],
                 rows: samples.map((sample) {
-                  return DataRow(cells: [
-                    DataCell(Text(
-                      sample['char'],
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                    )),
-                    DataCell(Text('U+${sample['unicode'].toRadixString(16).toUpperCase().padLeft(4, '0')}')),
-                    DataCell(Text('${sample['glyphIndex']}')),
-                    DataCell(Text('${sample['contours']}')),
-                    DataCell(Text('${sample['xMin']} ~ ${sample['xMax']}')),
-                    DataCell(Text('${sample['yMin']} ~ ${sample['yMax']}')),
-                  ]);
+                  return DataRow(
+                    cells: [
+                      DataCell(Text(sample['char'], style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+                      DataCell(Text('U+${sample['unicode'].toRadixString(16).toUpperCase().padLeft(4, '0')}')),
+                      DataCell(Text('${sample['glyphIndex']}')),
+                      DataCell(Text('${sample['contours']}')),
+                      DataCell(Text('${sample['xMin']} ~ ${sample['xMax']}')),
+                      DataCell(Text('${sample['yMin']} ~ ${sample['yMax']}')),
+                    ],
+                  );
                 }).toList(),
               ),
             ),

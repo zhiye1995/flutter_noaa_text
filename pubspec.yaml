@@ -14,6 +14,7 @@ dependencies:
   flutter_ttf_parser:
     git:
       url: https://gitea.cquni.com/yangjie/flutter_ttf_parser.git
+      ref: master  # 你的分支名，比如 "main"、"develop"、"feature/font"
 
 dev_dependencies:
   flutter_test:

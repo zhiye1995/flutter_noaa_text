@@ -24,6 +24,19 @@ import 'package:flutter_ttf_parser/flutter_ttf_parser.dart';
 ///     fontStyle: FontStyle.italic,
 ///   ),
 /// )
+/// 
+/// // 3. 使用备用字体（当主字体无法显示某些字符时）
+/// final fallbackData = await rootBundle.load('assets/fallback_font.ttf');
+/// final fallbackFont = parser.parse(fallbackData.buffer.asUint8List());
+/// 
+/// NoaaText(
+///   '你好世界 含生僻字：焜',
+///   font: font,
+///   style: NoaaTextStyle(
+///     fontSize: 48,
+///     fontFamilyFallback: [fallbackFont], // 备用字体列表
+///   ),
+/// )
 /// ```
 class NoaaText extends StatelessWidget {
   /// 要显示的文本

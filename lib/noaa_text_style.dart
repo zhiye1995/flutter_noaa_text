@@ -1,4 +1,5 @@
 import 'package:flutter/painting.dart';
+import 'package:flutter_ttf_parser/flutter_ttf_parser.dart';
 
 /// 文本样式类，用于配置 NoaaText 的外观
 /// 参考 Flutter TextStyle API 设计
@@ -33,6 +34,9 @@ class NoaaTextStyle {
   /// 斜体剪切系数（默认 -0.2，约 12 度倾斜）
   final double? italicSkewFactor;
 
+  /// 备用字体族列表（当主字体无法显示某个字符时使用）
+  final List<TtfFont>? fontFamilyFallback;
+
   const NoaaTextStyle({
     this.fontSize,
     this.color,
@@ -44,6 +48,7 @@ class NoaaTextStyle {
     this.disableAntiAlias,
     this.boldStrokeWidthFactor,
     this.italicSkewFactor,
+    this.fontFamilyFallback,
   });
 
   /// 默认样式
@@ -104,6 +109,7 @@ class NoaaTextStyle {
     bool? disableAntiAlias,
     double? boldStrokeWidthFactor,
     double? italicSkewFactor,
+    List<TtfFont>? fontFamilyFallback,
   }) {
     return NoaaTextStyle(
       fontSize: fontSize ?? this.fontSize,
@@ -116,6 +122,7 @@ class NoaaTextStyle {
       disableAntiAlias: disableAntiAlias ?? this.disableAntiAlias,
       boldStrokeWidthFactor: boldStrokeWidthFactor ?? this.boldStrokeWidthFactor,
       italicSkewFactor: italicSkewFactor ?? this.italicSkewFactor,
+      fontFamilyFallback: fontFamilyFallback ?? this.fontFamilyFallback,
     );
   }
 
@@ -133,6 +140,7 @@ class NoaaTextStyle {
       disableAntiAlias: other.disableAntiAlias,
       boldStrokeWidthFactor: other.boldStrokeWidthFactor,
       italicSkewFactor: other.italicSkewFactor,
+      fontFamilyFallback: other.fontFamilyFallback,
     );
   }
 
@@ -149,7 +157,8 @@ class NoaaTextStyle {
         other.textBaseline == textBaseline &&
         other.disableAntiAlias == disableAntiAlias &&
         other.boldStrokeWidthFactor == boldStrokeWidthFactor &&
-        other.italicSkewFactor == italicSkewFactor;
+        other.italicSkewFactor == italicSkewFactor &&
+        _listEquals(other.fontFamilyFallback, fontFamilyFallback);
   }
 
   @override
@@ -165,7 +174,18 @@ class NoaaTextStyle {
       disableAntiAlias,
       boldStrokeWidthFactor,
       italicSkewFactor,
+      Object.hashAll(fontFamilyFallback ?? []),
     );
+  }
+
+  /// 辅助方法：比较两个列表是否相等
+  static bool _listEquals<T>(List<T>? a, List<T>? b) {
+    if (a == null) return b == null;
+    if (b == null || a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 }
 
