@@ -54,6 +54,11 @@ class _FontComparisonPageState extends State<FontComparisonPage> {
       print('[字体比对] 使用 Isolate 优化加载 ${assetPaths.length} 个字体');
     }
 
+    // 记录开始时间和每个字体的加载时间
+    final startTime = DateTime.now();
+    final fontLoadTimes = <String, int>{}; // fontName -> 耗时(毫秒)
+    var lastTime = startTime;
+
     // 使用 Isolate 批量加载字体
     await fontManager.preloadFontsWithIsolate(
       assetPaths,
@@ -66,12 +71,18 @@ class _FontComparisonPageState extends State<FontComparisonPage> {
         // 如果加载成功，统计字符数
         if (currentPath != null) {
           try {
+            final currentTime = DateTime.now();
             final font = fontManager.getCachedFont(currentPath);
             if (font != null) {
               final fontName = fontNameMap[currentPath] ?? '未知';
               final fontFamily = currentPath.split('/').last;
               final charCount = font.cmap.charToGlyphIndexMap.length;
               final glyphCount = font.numGlyphs;
+              
+              // 计算此字体的加载耗时
+              final loadTime = currentTime.difference(lastTime).inMilliseconds;
+              fontLoadTimes[fontName] = loadTime;
+              lastTime = currentTime;
 
               stats.add(FontCharacterStats(
                 fontName: fontName,
@@ -87,7 +98,7 @@ class _FontComparisonPageState extends State<FontComparisonPage> {
               });
 
               if (kDebugMode) {
-                print('[字体比对] $fontName: $charCount 个字符, $glyphCount 个字形');
+                print('[字体比对] $fontName: $charCount 个字符, $glyphCount 个字形 | 耗时: ${loadTime}ms');
               }
             }
           } catch (e) {
@@ -108,8 +119,32 @@ class _FontComparisonPageState extends State<FontComparisonPage> {
     });
 
     if (kDebugMode) {
+      final totalTime = DateTime.now().difference(startTime).inMilliseconds;
+      final avgTime = fontLoadTimes.isNotEmpty ? fontLoadTimes.values.reduce((a, b) => a + b) ~/ fontLoadTimes.length : 0;
+      
       print('[字体比对] 完成！共加载 ${stats.length}/$totalFonts 个字体');
+      print('[字体比对] 总耗时: ${totalTime}ms | 平均耗时: ${avgTime}ms');
       print('[字体比对] 缓存统计: ${fontManager.getCacheStats()}');
+      
+      print('\n========== 字体加载耗时排行榜 ==========');
+      final sortedLoadTimes = fontLoadTimes.entries.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      for (int i = 0; i < sortedLoadTimes.length; i++) {
+        final entry = sortedLoadTimes[i];
+        final rank = i + 1;
+        print('第${rank.toString().padLeft(2)}名: ${entry.key.padRight(12)} | 耗时: ${entry.value.toString().padLeft(6)}ms');
+      }
+      print('=======================================\n');
+      
+      print('\n========== 字体字符支持度排行榜 ==========');
+      for (int i = 0; i < stats.length; i++) {
+        final rank = i + 1;
+        final stat = stats[i];
+        final medal = rank == 1 ? '🥇' : rank == 2 ? '🥈' : rank == 3 ? '🥉' : '  ';
+        final loadTime = fontLoadTimes[stat.fontName] ?? 0;
+        print('$medal 第$rank名: ${stat.fontName.padRight(12)} | 字符数: ${stat.characterCount.toString().padLeft(6)} | 字形数: ${stat.glyphCount.toString().padLeft(6)} | 耗时: ${loadTime.toString().padLeft(6)}ms | 文件: ${stat.fontFamily}');
+      }
+      print('========================================\n');
     }
   }
 
